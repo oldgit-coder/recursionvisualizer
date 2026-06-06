@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Iteration Visualizer — N-Queens (N = 4)</title>
+
+<!-- Real syntax highlighting from a real library, loaded into the real browser -->
+<link rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-light.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    color: #222;
+    background: #ececec;
+  }
+
+  #container {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  .pane-header {
+    padding: 8px 12px;
+    background: #2c3e50;
+    color: #ecf0f1;
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.3px;
+    border-bottom: 1px solid #1a252f;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .pane-header small {
+    font-weight: 400;
+    color: #bdc3c7;
+    font-size: 11px;
+  }
+
+  /* ============================================================ */
+  /*  LEFT PANE — call-stack tree                                 */
+  /* ============================================================ */
+  #left-pane {
+    flex: 1;
+    border-right: 2px solid #999;
+    display: flex;
+    flex-direction: column;
+    background: #fafafa;
+    min-width: 0;
+  }
+  #tree-container {
+    flex: 1;
+    overflow: auto;
+    padding: 24px 16px;
+  }
+
+  /* Classic CSS tree (centered, horizontal siblings) */
+  ul.tree, ul.tree ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  ul.tree {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 100%;
+  }
+  ul.tree ul {
+    display: flex;
+    flex-direction: row;
+    margin-top: 22px;
+    position: relative;
+  }
+  /* stem from parent down to the horizontal connector */
+  ul.tree li > ul::before {
+    content: '';
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    width: 2px;
+    height: 22px;
+    background: #888;
+    transform: translateX(-50%);
+  }
+  ul.tree li {
+    position: relative;
+    padding: 22px 8px 0 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  /* horizontal connector — left half */
+  ul.tree li::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 50%;
+    height: 2px;
+    background: #888;
+  }
+  /* horizontal connector — right half */
+  ul.tree li::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 50%;
+    height: 2px;
+    background: #888;
+  }
+  /* only-child: no horizontal at all */
+  ul.tree li:only-child::before,
+  ul.tree li:only-child::after { display: none; }
+  /* first / last: chop the dangling half */
+  ul.tree li:first-child::before { display: none; }
+  ul.tree li:last-child::after   { display: none; }
+
+  /* vertical drop from horizontal connector down to the node box */
+  ul.tree li > .tree-node::before {
+    content: '';
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    width: 2px;
+    height: 22px;
+    background: #888;
+    transform: translateX(-50%);
+  }
+  /* root has no stem above it */
+  ul.tree > li {
+    padding-top: 0;
+  }
+  ul.tree > li::before,
+  ul.tree > li::after,
+  ul.tree > li > .tree-node::before { display: none; }
+
+  .tree-node {
+    position: relative;
+    display: inline-block;
+    padding: 6px 12px;
+    border: 1px solid #888;
+    border-radius: 6px;
+    background: #fff;
+    font-family: 'SF Mono', 'Menlo', Consolas, monospace;
+    font-size: 12px;
+    white-space: nowrap;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .tree-node.completed {
+    background: #ececec;
+    color: #888;
+    border-color: #c8c8c8;
+  }
+  .tree-node.active {
+    color: #fff;
+    border-color: #1d4d1d;
+  }
+  .tree-node.current {
+    box-shadow: 0 0 0 3px #ffd54f, 0 2px 6px rgba(0,0,0,0.25);
+    transform: scale(1.05);
+    z-index: 10;
+  }
+  .tree-node .tn-sub {
+    display: block;
+    font-size: 10px;
+    opacity: 0.85;
+    margin-top: 2px;
+  }
+
+  /* ============================================================ */
+  /*  RIGHT PANE                                                  */
+  /* ============================================================ */
+  #right-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  /* --- top right: solutions ---------------------------------- */
+  #solutions-section {
+    flex: 0 0 auto;
+    max-height: 38%;
+    min-height: 130px;
+    overflow: auto;
+    background: #fff;
+    border-bottom: 2px solid #999;
+    display: flex;
+    flex-direction: column;
+  }
+  #solutions-content {
+    padding: 14px 16px;
+  }
+  .global-banner {
+    display: inline-block;
+    background: #fff3cd;
+    color: #6a4f00;
+    padding: 4px 10px;
+    border: 1px dashed #d4a017;
+    border-radius: 4px;
+    font-size: 11px;
+    font-family: 'SF Mono', Menlo, Consolas, monospace;
+    margin-bottom: 10px;
+  }
+  .global-banner b { color: #2a1f00; }
+
+  .solutions-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .no-solutions {
+    color: #888;
+    font-style: italic;
+    font-size: 13px;
+  }
+  .solution-card, .attempt-card {
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    padding: 8px 10px;
+    background: #fafafa;
+  }
+  .attempt-card {
+    background: #e8f4fd;
+    border-color: #90caf9;
+  }
+  .card-label {
+    font-family: 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 10px;
+    color: #555;
+    margin-bottom: 6px;
+  }
+  .board-grid {
+    display: grid;
+    gap: 0;
+    border: 1px solid #555;
+  }
+  .board-cell {
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+  .board-cell.light { background: #f0d9b5; }
+  .board-cell.dark  { background: #b58863; }
+  .board-cell .queen { color: #111; }
+  .board-cell.threat { box-shadow: inset 0 0 0 2px rgba(220,0,0,0.6); }
+  .board-cell { position: relative; }
+  .board-cell .marker {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 20px;
+    line-height: 1;
+    pointer-events: none;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.6);
+  }
+  .board-cell .marker-q {
+    color: #0d47a1;
+    background: rgba(33,150,243,0.18);
+    box-shadow: inset 0 0 0 2px #1976d2;
+  }
+  .board-cell .marker-x {
+    color: #b71c1c;
+    background: rgba(244,67,54,0.22);
+    box-shadow: inset 0 0 0 2px #c62828;
+  }
+
+  .current-attempt-section {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed #ccc;
+  }
+  .current-attempt-section h4 {
+    margin: 0 0 8px 0;
+    font-size: 12px;
+    color: #555;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* --- bottom right: stack frames ---------------------------- */
+  #frames-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #f4f4f4;
+    min-height: 0;
+  }
+  #frames-container {
+    flex: 1;
+    overflow: auto;
+    padding: 12px;
+  }
+  .frame {
+    background: #fff;
+    border: 2px solid #ccc;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .frame.current {
+    border-color: #ffc107;
+    box-shadow: 0 0 0 1px #ffc107, 0 2px 6px rgba(0,0,0,0.1);
+  }
+  .frame-header {
+    background: #2c3e50;
+    color: #ecf0f1;
+    padding: 6px 12px;
+    font-family: 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .frame-header .frame-title { font-weight: 700; }
+  .frame-header .frame-tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: #95a5a6;
+    color: #fff;
+  }
+  .frame-header .frame-tag.current { background: #ffc107; color: #5a3d00; font-weight: 700; }
+
+  .frame-locals {
+    padding: 8px 12px;
+    background: #fafbfc;
+    border-bottom: 1px solid #e1e4e8;
+    font-family: 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 12px;
+  }
+  .locals-label {
+    color: #666;
+    font-size: 10px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    letter-spacing: 0.7px;
+    font-family: -apple-system, system-ui, sans-serif;
+    font-weight: 600;
+  }
+  .local-var {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #eaf3ff;
+    border: 1px solid #90caf9;
+    border-radius: 3px;
+    padding: 2px 7px;
+    margin: 2px 4px 2px 0;
+    color: #0d47a1;
+  }
+  .local-var .name { font-weight: 700; }
+  .local-var .eq   { color: #607d8b; }
+  .local-var .value { color: #1a237e; }
+
+  .frame-code {
+    margin: 0;
+    padding: 0;
+    font-family: 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 12px;
+    background: #fafafa;
+    overflow-x: auto;
+  }
+  .code-line {
+    display: flex;
+    padding: 0;
+    margin: 0;
+    min-width: 100%;
+  }
+  .code-line.highlight {
+    background: #fff8c4;
+  }
+  .line-number {
+    flex: 0 0 36px;
+    text-align: right;
+    padding: 2px 8px;
+    color: #999;
+    background: #eef1f3;
+    user-select: none;
+    font-size: 11px;
+    border-right: 1px solid #ddd;
+  }
+  .code-line.highlight .line-number {
+    background: #ffd54f;
+    color: #5a3d00;
+    font-weight: 700;
+  }
+  .code-line.highlight::before {
+    content: '▶';
+    color: #d97706;
+    position: absolute;
+    margin-left: -16px;
+    margin-top: 1px;
+    font-size: 11px;
+  }
+  .line-content {
+    flex: 1;
+    padding: 2px 12px;
+    white-space: pre;
+  }
+
+  /* --- controls bar ----------------------------------------- */
+  #controls {
+    flex-shrink: 0;
+    padding: 10px 12px;
+    background: #2c3e50;
+    color: #ecf0f1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-top: 1px solid #1a252f;
+  }
+  #controls button {
+    padding: 8px 18px;
+    background: #4a627a;
+    color: #fff;
+    border: 1px solid #2c3e50;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: inherit;
+    font-weight: 600;
+    transition: background 0.1s ease;
+  }
+  #controls button:hover:not(:disabled) { background: #5d7a96; }
+  #controls button:active:not(:disabled) { background: #3a4f63; }
+  #controls button:disabled { opacity: 0.35; cursor: not-allowed; }
+  #step-info {
+    flex: 1;
+    text-align: center;
+    font-family: 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 12px;
+  }
+  .action-tag {
+    display: inline-block;
+    background: #27ae60;
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 10px;
+    margin-left: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 700;
+  }
+  .action-tag.exit { background: #95a5a6; }
+  .action-tag.enter { background: #3498db; }
+  .action-tag.solution-found { background: #e74c3c; }
+  .action-tag.testing { background: #1976d2; }
+  .action-tag.unsafe  { background: #c62828; }
+
+  #empty-stack {
+    padding: 32px;
+    text-align: center;
+    color: #888;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+
+<div id="container">
+
+  <div id="left-pane">
+    <div class="pane-header">
+      <span>Call-Stack Tree</span>
+      <small>main → solve(0) → solve(1) → solve(2) …</small>
+    </div>
+    <div id="tree-container">
+      <ul class="tree" id="tree"></ul>
+    </div>
+  </div>
+
+  <div id="right-pane">
+    <div id="solutions-section">
+      <div class="pane-header">
+        <span>Current Solution</span>
+        <small>global variable</small>
+      </div>
+      <div id="solutions-content"></div>
+    </div>
+
+    <div id="frames-section">
+      <div class="pane-header">
+        <span>Stack Frames</span>
+        <small>each frame = one active call of solve()</small>
+      </div>
+      <div id="frames-container"></div>
+      <div id="controls">
+        <button id="prev-btn">◀ Previous step</button>
+        <span id="step-info">Step 0 / 0</span>
+        <button id="next-btn">Next step ▶</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ===============================================================
+ *  RECURSION VISUALIZER
+ *  -----------------------------------------------------------
+ *  Strategy: we instrument the *real* n-queens recursive
+ *  algorithm with `snapshot()` calls placed on each line of
+ *  the source.  We then run it for real to collect every
+ *  snapshot into `steps[]`, and finally let the UI replay
+ *  the snapshots forward & backward.
+ *
+ *  Nothing about the algorithm is simulated; we just record
+ *  what the JS engine is genuinely doing as it executes.
+ * =============================================================== */
+
+const N = 4;
+
+/* -----------------------------------------------------------
+ * The source code that the user sees, as a string.
+ * This is the same code we execute below; the line numbers
+ * here drive the highlight in each stack frame.
+ * --------------------------------------------------------- */
+const SOURCE_CODE =
+`function solve() {
+    const solutions = [];
+    const board = []; // Acts as our stack. board.length is the current row.
+    
+    let nextColToTry = 0;
+
+    while (true) {
+        let foundSafePosition = false;
+
+        // Try to place a queen in the current row (board.length)
+        while (nextColToTry < n) {
+            if (isSafe(board, nextColToTry)) {
+                board.push(nextColToTry); // Push onto stack (place queen)
+                foundSafePosition = true;
+                break;
+            }
+            nextColToTry++;
+        }
+
+        if (foundSafePosition) {
+            // If the stack size equals N, we've successfully placed N queens
+            if (board.length === n) {
+                solutions.push(formatBoard(board));
+                
+                // Backtrack immediately to look for more solutions
+                nextColToTry = board.pop() + 1;
+            } else {
+                // Move to the next row; start testing columns from 0
+                nextColToTry = 0;
+            }
+        } else {
+            // If we can't place a queen and the stack is empty, we've exhausted all options
+            if (board.length === 0) {
+                break; 
+            }
+            
+            // Backtrack: Pop the last queen off the stack and try its next column
+            nextColToTry = board.pop() + 1;
+        }
+    }
+
+    return solutions;
+}`;
+
+/* ============== Recorder state ============== */
+let solutions  = [];
+let activeCalls = [];     // ids of currently-active calls (stack)
+let callRecords = {};     // id -> {parent, children, status, locals, currentLine, label}
+let callOrder   = [];     // chronological order of every call ever created
+let steps       = [];     // each entry = a full snapshot of the world
+let callCounter = 0;
+
+function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+function snapshot(callId, lineNum, locals, action) {
+  if (callRecords[callId]) {
+    callRecords[callId].currentLine = lineNum;
+    callRecords[callId].locals = clone(locals);
+  }
+  steps.push({
+    callId,
+    lineNum,
+    action: action || 'step',
+    activeCalls: [...activeCalls],
+    callRecords: clone(callRecords),
+    callOrder:   [...callOrder],
+    solutions:   clone(solutions),
+  });
+}
+
+function enterCall(args) {
+  const callId = ++callCounter;
+  const parent = activeCalls.length ? activeCalls[activeCalls.length - 1] : null;
+  callRecords[callId] = {
+    id: callId,
+    parent,
+    children: [],
+    status: 'active',
+    locals: clone(args),
+    currentLine: 1,
+    label: 'solve()',
+  };
+  callOrder.push(callId);
+  if (parent !== null) callRecords[parent].children.push(callId);
+  activeCalls.push(callId);
+  return callId;
+}
+function exitCall(callId) {
+  callRecords[callId].status = 'completed';
+  activeCalls.pop();
+}
+
+/* ============== The real algorithm, instrumented ============== */
+
+function isSafe(board, row, col) {
+  for (let r = 0; r < row; r++) {
+    if (board[r] === col) return false;
+    if (Math.abs(board[r] - col) === Math.abs(r - row)) return false;
+  }
+  return true;
+}
+
+function solve() {
+  const board = [];
+  let nextColToTry = 0;
+
+  const id0 = enterCall({ board: [...board], nextColToTry });
+  snapshot(id0, 1, { board: [...board], nextColToTry }, 'enter');
+  snapshot(id0, 3, { board: [...board], nextColToTry });
+  snapshot(id0, 5, { board: [...board], nextColToTry });
+
+  while (true) {
+    let foundSafePosition = false;
+    const curId = activeCalls[activeCalls.length - 1];
+
+    while (nextColToTry < N) {
+      snapshot(curId, 12, { board: [...board], nextColToTry }, 'testing');
+
+      if (isSafe(board, board.length, nextColToTry)) {
+        snapshot(curId, 13, { board: [...board], nextColToTry });
+        board.push(nextColToTry);
+        snapshot(curId, 13, { board: [...board], nextColToTry });
+        snapshot(curId, 14, { board: [...board], nextColToTry });
+        foundSafePosition = true;
+        break;
+      } else {
+        snapshot(curId, 12, { board: [...board], nextColToTry }, 'unsafe');
+        nextColToTry++;
+      }
+    }
+
+    if (foundSafePosition) {
+      if (board.length === N) {
+        snapshot(curId, 22, { board: [...board], nextColToTry });
+        solutions.push([...board]);
+        snapshot(curId, 23, { board: [...board], nextColToTry }, 'solution-found');
+        nextColToTry = board.pop() + 1;
+        snapshot(curId, 26, { board: [...board], nextColToTry }, 'exit');
+      } else {
+        nextColToTry = 0;
+      }
+    } else {
+      if (board.length === 0) {
+        snapshot(curId, 33, { board: [...board], nextColToTry });
+        snapshot(curId, 34, { board: [...board], nextColToTry }, 'exit');
+        exitCall(curId);
+        break;
+      }
+      snapshot(curId, 38, { board: [...board], nextColToTry }, 'exit');
+      nextColToTry = board.pop() + 1;
+    }
+  }
+}
+
+/* Run it for real — this populates `steps[]` */
+solve();
+
+/* =================== Renderer =================== */
+
+const STEPS_COUNT = steps.length;
+let currentStep = 0;
+
+const treeEl       = document.getElementById('tree');
+const solutionsEl  = document.getElementById('solutions-content');
+const framesEl     = document.getElementById('frames-container');
+const stepInfoEl   = document.getElementById('step-info');
+const prevBtn      = document.getElementById('prev-btn');
+const nextBtn      = document.getElementById('next-btn');
+
+function fmt(v) {
+  if (Array.isArray(v)) return '[' + v.map(x => x === -1 ? '·' : x).join(', ') + ']';
+  return String(v);
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function highlightCode(code) {
+  if (window.hljs) {
+    try { return window.hljs.highlight(code, { language: 'javascript' }).value; }
+    catch (e) {}
+  }
+  return escapeHtml(code);
+}
+
+/* ---------- TREE ---------- */
+function colorForDepth(depth) {
+  // deeper = darker green
+  const lightness = Math.max(20, 70 - depth * 14);
+  return `hsl(125, 50%, ${lightness}%)`;
+}
+
+function renderTree(step) {
+  treeEl.innerHTML = '';
+
+  // Synthetic "main" root sits above the real call tree so that
+  // multiple top-level calls (only one in this case) hang from it.
+  const mainLi = document.createElement('li');
+  const mainNode = document.createElement('div');
+  mainNode.className = 'tree-node';
+  mainNode.innerHTML = 'main()<span class="tn-sub">global scope</span>';
+  if (step.activeCalls.length === 0) {
+    mainNode.classList.add('completed');
+  } else {
+    mainNode.classList.add('active');
+    mainNode.style.backgroundColor = colorForDepth(0);
+    mainNode.style.color = '#1b3d1b';
+  }
+  mainLi.appendChild(mainNode);
+
+  const records = step.callRecords;
+  const roots = Object.values(records).filter(r => r.parent === null);
+
+  if (roots.length > 0) {
+    const ul = document.createElement('ul');
+    roots.forEach(r => ul.appendChild(buildNode(r, records, step.activeCalls, step.callId, 1)));
+    mainLi.appendChild(ul);
+  }
+  treeEl.appendChild(mainLi);
+}
+
+function buildNode(node, records, activeCalls, currentCallId, depthInTree) {
+  const li = document.createElement('li');
+  const box = document.createElement('div');
+  box.className = 'tree-node';
+
+  const isActive = activeCalls.includes(node.id);
+  if (isActive) {
+    box.classList.add('active');
+    const stackDepth = activeCalls.indexOf(node.id) + 1; // +1 for main on top
+    box.style.backgroundColor = colorForDepth(stackDepth);
+    box.style.color = stackDepth >= 2 ? '#fff' : '#1b3d1b';
+  } else {
+    box.classList.add('completed');
+  }
+  if (node.id === currentCallId) box.classList.add('current');
+
+  const loc = node.locals || {};
+  let head = `solve()`;
+  let sub = `board=${fmt(loc.board || [])}`;
+  if ('nextColToTry' in loc) sub += `  nextColToTry=${loc.nextColToTry}`;
+  box.innerHTML = `${head}<span class="tn-sub">${sub}</span>`;
+
+  li.appendChild(box);
+
+  if (node.children && node.children.length > 0) {
+    const ul = document.createElement('ul');
+    node.children.forEach(cid => {
+      const ch = records[cid];
+      if (ch) ul.appendChild(buildNode(ch, records, activeCalls, currentCallId, depthInTree + 1));
+    });
+    li.appendChild(ul);
+  }
+  return li;
+}
+
+/* ---------- SOLUTIONS ---------- */
+function renderBoard(boardArr, n, marker /* { row, col, kind: 'q' | 'x' } */) {
+  const wrap = document.createElement('div');
+  wrap.className = 'board-grid';
+  wrap.style.gridTemplateColumns = `repeat(${n}, 26px)`;
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'board-cell ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+      if (boardArr[r] === c) {
+        const q = document.createElement('span');
+        q.className = 'queen';
+        q.textContent = '♛';
+        cell.appendChild(q);
+      }
+      if (marker && marker.row === r && marker.col === c) {
+        const m = document.createElement('span');
+        m.className = 'marker marker-' + marker.kind;
+        m.textContent = marker.kind === 'x' ? '✕' : '?';
+        cell.appendChild(m);
+      }
+      wrap.appendChild(cell);
+    }
+  }
+  return wrap;
+}
+
+function renderSolutions(step) {
+  solutionsEl.innerHTML = '';
+
+  const banner = document.createElement('div');
+  banner.className = 'global-banner';
+  banner.innerHTML = `<b>let solutions = […]</b>`;
+  solutionsEl.appendChild(banner);
+
+  if (step.solutions.length === 0) {
+    const no = document.createElement('div');
+    no.className = 'no-solutions';
+    no.textContent = `solutions === []   (no complete solution found yet)`;
+    solutionsEl.appendChild(no);
+  } else {
+    const list = document.createElement('div');
+    list.className = 'solutions-list';
+    step.solutions.forEach((sol, i) => {
+      const card = document.createElement('div');
+      card.className = 'solution-card';
+      const lbl = document.createElement('div');
+      lbl.className = 'card-label';
+      lbl.textContent = `solutions[${i}] = [${sol.join(', ')}]`;
+      card.appendChild(lbl);
+      card.appendChild(renderBoard(sol, N));
+      list.appendChild(card);
+    });
+    solutionsEl.appendChild(list);
+  }
+
+  // Visualize the current partial attempt (board of the deepest active frame).
+  if (step.activeCalls.length > 0) {
+    const topId = step.activeCalls[step.activeCalls.length - 1];
+    const topCall = step.callRecords[topId];
+    if (topCall && topCall.locals && topCall.locals.board) {
+      const section = document.createElement('div');
+      section.className = 'current-attempt-section';
+      const h = document.createElement('h4');
+      h.textContent = `current partial attempt (frame #${topId})`;
+      section.appendChild(h);
+
+      const card = document.createElement('div');
+      card.className = 'attempt-card';
+      const lbl = document.createElement('div');
+      lbl.className = 'card-label';
+      let suffix = '';
+      let marker = null;
+      const loc = topCall.locals;
+      const row = loc.board ? loc.board.length : 0;
+      const col = loc.nextColToTry;
+      if (typeof col === 'number') {
+        if (step.action === 'testing') {
+          marker = { row, col, kind: 'q' };
+          suffix = `   isSafe(board, ${row}, ${col})  ?`;
+        } else if (step.action === 'unsafe') {
+          marker = { row, col, kind: 'x' };
+          suffix = `   isSafe(board, ${row}, ${col})  →  false`;
+        }
+      }
+      lbl.textContent = `board = ${fmt(loc.board)}${suffix}`;
+      card.appendChild(lbl);
+      card.appendChild(renderBoard(loc.board, N, marker));
+      section.appendChild(card);
+      solutionsEl.appendChild(section);
+    }
+  }
+}
+
+/* ---------- FRAMES ---------- */
+
+// Pre-compute the highlighted HTML for each source line, once.
+const HIGHLIGHTED_LINES = (function() {
+  const all = highlightCode(SOURCE_CODE);
+  return all.split('\n');
+})();
+
+function renderFrame(callId, callRecord, isCurrent) {
+  const frame = document.createElement('div');
+  frame.className = 'frame' + (isCurrent ? ' current' : '');
+
+  const header = document.createElement('div');
+  header.className = 'frame-header';
+  const title = document.createElement('span');
+  title.className = 'frame-title';
+  title.textContent = `solve()  —  frame #${callId}`;
+  const tag = document.createElement('span');
+  tag.className = 'frame-tag' + (isCurrent ? ' current' : '');
+  tag.textContent = isCurrent ? 'EXECUTING' : 'paused';
+  header.appendChild(title);
+  header.appendChild(tag);
+  frame.appendChild(header);
+
+  const locals = document.createElement('div');
+  locals.className = 'frame-locals';
+  const lab = document.createElement('div');
+  lab.className = 'locals-label';
+  lab.textContent = 'Local variables';
+  locals.appendChild(lab);
+  for (const [name, value] of Object.entries(callRecord.locals)) {
+    const v = document.createElement('span');
+    v.className = 'local-var';
+    v.innerHTML =
+      `<span class="name">${name}</span>` +
+      `<span class="eq">=</span>` +
+      `<span class="value">${escapeHtml(fmt(value))}</span>`;
+    locals.appendChild(v);
+  }
+  frame.appendChild(locals);
+
+  const code = document.createElement('div');
+  code.className = 'frame-code hljs';
+  HIGHLIGHTED_LINES.forEach((lineHtml, idx) => {
+    const lineNum = idx + 1;
+    const line = document.createElement('div');
+    line.className = 'code-line';
+    if (lineNum === callRecord.currentLine) line.classList.add('highlight');
+    const num = document.createElement('div');
+    num.className = 'line-number';
+    num.textContent = lineNum;
+    const content = document.createElement('div');
+    content.className = 'line-content';
+    content.innerHTML = lineHtml || '&nbsp;';
+    line.appendChild(num);
+    line.appendChild(content);
+    code.appendChild(line);
+  });
+  frame.appendChild(code);
+  return frame;
+}
+
+function renderFrames(step) {
+  framesEl.innerHTML = '';
+  if (step.activeCalls.length === 0) {
+    const done = document.createElement('div');
+    done.id = 'empty-stack';
+    done.textContent = 'Stack is empty — program has returned to global scope.';
+    framesEl.appendChild(done);
+    return;
+  }
+  step.activeCalls.forEach((callId, idx) => {
+    const isCurrent = (idx === step.activeCalls.length - 1);
+    framesEl.appendChild(renderFrame(callId, step.callRecords[callId], isCurrent));
+  });
+
+  // auto-scroll so the currently-executing line is visible inside the
+  // (potentially overflowing) frames container.
+  requestAnimationFrame(() => {
+    const hl = framesEl.querySelector('.frame.current .code-line.highlight');
+    if (hl) {
+      const cRect = framesEl.getBoundingClientRect();
+      const lRect = hl.getBoundingClientRect();
+      const offset = (lRect.top - cRect.top) + framesEl.scrollTop;
+      framesEl.scrollTop = offset - framesEl.clientHeight / 2;
+    } else {
+      // fallback: scroll to bottom (current frame is last)
+      framesEl.scrollTop = framesEl.scrollHeight;
+    }
+  });
+}
+
+/* ---------- DRIVER ---------- */
+
+function actionTagClass(a) {
+  if (a === 'enter') return 'enter';
+  if (a === 'exit') return 'exit';
+  if (a === 'solution-found') return 'solution-found';
+  if (a === 'testing') return 'testing';
+  if (a === 'unsafe') return 'unsafe';
+  return '';
+}
+
+function render() {
+  const step = steps[currentStep];
+  renderTree(step);
+  renderSolutions(step);
+  renderFrames(step);
+
+  let html = `Step ${currentStep + 1} / ${STEPS_COUNT}  ·  frame #${step.callId} · line ${step.lineNum}`;
+  if (step.action && step.action !== 'step') {
+    html += ` <span class="action-tag ${actionTagClass(step.action)}">${step.action}</span>`;
+  }
+  stepInfoEl.innerHTML = html;
+
+  prevBtn.disabled = currentStep === 0;
+  nextBtn.disabled = currentStep === STEPS_COUNT - 1;
+}
+
+prevBtn.addEventListener('click', () => {
+  if (currentStep > 0) { currentStep--; render(); }
+});
+nextBtn.addEventListener('click', () => {
+  if (currentStep < STEPS_COUNT - 1) { currentStep++; render(); }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'ArrowLeft')  { e.preventDefault(); prevBtn.click(); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); nextBtn.click(); }
+  if (e.key === 'Home') { currentStep = 0; render(); }
+  if (e.key === 'End')  { currentStep = STEPS_COUNT - 1; render(); }
+});
+
+function start() {
+  // If hljs is still loading, re-render once it lands.
+  if (!window.hljs) {
+    setTimeout(start, 60);
+    return;
+  }
+  // (Re-)compute highlighted lines now that hljs is present.
+  const all = highlightCode(SOURCE_CODE).split('\n');
+  HIGHLIGHTED_LINES.length = 0;
+  all.forEach(l => HIGHLIGHTED_LINES.push(l));
+
+  // Allow jumping to a specific step via URL hash (e.g. #50)
+  const hashStep = parseInt((location.hash || '').slice(1), 10);
+  if (!Number.isNaN(hashStep) && hashStep >= 1 && hashStep <= STEPS_COUNT) {
+    currentStep = hashStep - 1;
+  }
+  window.addEventListener('hashchange', () => {
+    const s = parseInt((location.hash || '').slice(1), 10);
+    if (!Number.isNaN(s) && s >= 1 && s <= STEPS_COUNT) {
+      currentStep = s - 1;
+      render();
+    }
+  });
+  render();
+}
+start();
+</script>
+
+</body>
+</html>
